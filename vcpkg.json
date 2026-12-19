@@ -42,16 +42,6 @@
     "fontconfig",
     "freetype",
     "glslang",
-    {
-      "name": "imgui",
-      "features": [
-        "docking-experimental",
-        "freetype",
-        "sdl3-binding",
-        "vulkan-binding"
-      ]
-    },
-    "implot",
     "lcms",
     "libass",
     "libwebp",
