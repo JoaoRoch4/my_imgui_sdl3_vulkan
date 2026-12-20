@@ -727,7 +727,10 @@ def _report_windows_manual(host: Host) -> None:
 # ══════════════════════════════════════════════════════════════════════════════
 def _vcpkg_ports(host: Host) -> List[str]:
     """O vcpkg.json declara TODA a dependência que tem port (mpv, libplacebo e
-    ffmpegthumbnailer não têm — ficam do fonte). Instalar tudo isso, porém, só
+    ffmpegthumbnailer não têm — ficam do fonte), menos o imgui e o implot: esses
+    vêm sempre do external/, o imgui do repositório do ocornut (o usuário,
+    2026-12-19: "Nao usa o imgui do vcpkg", "Tem ser do repoo", "Do
+    coconut"). Instalar tudo isso, porém, só
     faz sentido no Windows, onde o stack de mídia não compila do external/
     (docs/windows-msvc-context.md §6). No Linux o CMakeLists consome do vcpkg
     apenas curl e reflectcpp; o resto vem do external/ e do sistema, e mandar o
