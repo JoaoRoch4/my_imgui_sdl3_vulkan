@@ -148,6 +148,11 @@ if(APP_DEPS STREQUAL "vcpkg")
     # Release libraries for every config: C libraries link into a Debug app as they
     # are, and the `vcpkg` preset's triplet (x64-linux-release) builds nothing else.
     set(APP_VCPKG_PKGCONFIG "${APP_VCPKG_PREFIX}/lib/pkgconfig")
+    # vcpkg's lib/ searched before the system's: the link response files carry it
+    # too, but inside -Wl,@<rsp>, which the compiler driver puts after its own
+    # system -L paths, so -lva found Ubuntu 24.04's libva 2.20 (no vaMapBuffer2,
+    # which vcpkg's FFmpeg calls) instead of vcpkg's 2.23.
+    link_directories(BEFORE "${APP_VCPKG_PREFIX}/lib")
     set(APP_FFMPEG_INCLUDE "${APP_VCPKG_PREFIX}/include")
     find_path(APP_DOCTEST_DIR doctest.h PATH_SUFFIXES doctest REQUIRED NO_CMAKE_SYSTEM_PATH)
     set(APP_WEBP_INCLUDE "${APP_VCPKG_PREFIX}/include")

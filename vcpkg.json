@@ -59,11 +59,23 @@
         "toml"
       ]
     },
-    "sdl3",
+    {
+      "name": "sdl3",
+      "features": [
+        "vulkan"
+      ]
+    },
     "shaderc",
     "stb",
     "taglib",
     "vulkan-headers",
-    "vulkan-loader"
+    {
+      "name": "vulkan-loader",
+      "features": [
+        { "name": "wayland", "platform": "linux" },
+        { "name": "xcb", "platform": "linux" },
+        { "name": "xlib", "platform": "linux" }
+      ]
+    }
   ]
 }
