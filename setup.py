@@ -15,6 +15,15 @@ setup.py por projeto", "Dai chama todos").
   python3 setup.py --list     each step, done or not; changes nothing
   python3 setup.py --dry-run  the commands it would run
   python3 setup.py --only bootstrap
+  python3 setup.py --deps vcpkg   the libraries from vcpkg.json (preset vcpkg)
+
+--deps vcpkg (2026-12-19, the user: "uma versão vcpkg desse repo, em vez de
+compilar todas as dependências") takes SDL3, Vulkan, libwebp, TagLib,
+PlutoVG/PlutoSVG, stb, doctest and FFmpeg from vcpkg.json instead of
+external/ (CMake option APP_DEPS); Dear ImGui and ImPlot stay ocornut's, from
+external/, and so do libplacebo, mpv and ffmpegthumbnailer, which vcpkg has
+no port of. Its configure installs the whole manifest: hours the first time,
+then vcpkg's binary cache.
 """
 from __future__ import annotations
 
@@ -112,13 +121,17 @@ def main(argv: Sequence[str] | None = None) -> int:
                         help="print the commands of the pending steps, run nothing")
     parser.add_argument("--only", metavar="STEPS",
                         help="comma-separated step names (see --list)")
+    parser.add_argument("--deps", choices=tuple(DEPS), default="source",
+                        help="where the libraries come from: source (external/, preset all) "
+                             "or vcpkg (vcpkg.json, preset vcpkg)")
     args = parser.parse_args(argv)
+    steps = DEPS[str(args.deps)]
     names: set[str] = set(str(args.only).split(",")) if args.only else set()
-    unknown = names - {step.name for step in STEPS}
+    unknown = names - {step.name for step in steps}
     if unknown:
         parser.error(f"no step {', '.join(sorted(unknown))}; --list shows them")
     failed: list[str] = []
-    for step in STEPS:
+    for step in steps:
         if names and step.name not in names:
             continue
         reason = step.pending()
@@ -141,14 +154,57 @@ def database_pending() -> str | None:
     return None
 
 
-STEPS: tuple[Step, ...] = (
-    # -y: bootstrap.py asks before installing packages or cloning vcpkg, and
-    # without a terminal it takes the answer as no. Its configure (preset all)
-    # links compile_commands.json at the root, which tells this step is done.
-    Step("bootstrap", "packages, vcpkg, external/, the configure and the IDE files",
-         database_pending,
-         lambda: [Command([sys.executable, "bootstrap.py", "setup", "-y"])]),
-)
+VCPKG_DATABASE = ROOT / "build" / "vcpkg" / "compile_commands.json"
+"""The database of the vcpkg preset's build tree."""
+
+
+def checkouts_pending() -> str | None:
+    """What of external/ the vcpkg build still compiles from source is missing."""
+    needed = ("implot", "libplacebo", "mpv", "ffmpegthumbnailer")
+    missing = [name for name in needed if not (ROOT / "external" / name).is_dir()]
+    if not any((ROOT / "external").glob("imgui-*/imgui.h")):
+        missing.insert(0, "imgui-*")
+    return f"external/ lacks {', '.join(missing)}" if missing else None
+
+
+def vcpkg_database_pending() -> str | None:
+    """The root's compile_commands.json must be the vcpkg tree's."""
+    link = ROOT / "compile_commands.json"
+    if not VCPKG_DATABASE.exists():
+        return "build/vcpkg is not configured"
+    if not link.exists() or link.resolve() != VCPKG_DATABASE.resolve():
+        return "compile_commands.json does not lead to build/vcpkg"
+    return None
+
+
+def link_database() -> Command:
+    """compile_commands.json at the root -> the vcpkg tree's, for clangd."""
+    return Command(["ln", "-sfn", str(VCPKG_DATABASE.relative_to(ROOT)), "compile_commands.json"])
+
+
+DEPS: dict[str, tuple[Step, ...]] = {
+    "source": (
+        # -y: bootstrap.py asks before installing packages or cloning vcpkg, and
+        # without a terminal it takes the answer as no. Its configure (preset all)
+        # links compile_commands.json at the root, which tells this step is done.
+        Step("bootstrap", "packages, vcpkg, external/, the configure and the IDE files",
+             database_pending,
+             lambda: [Command([sys.executable, "bootstrap.py", "setup", "-y"])]),
+    ),
+    "vcpkg": (
+        # The packages meson and the rest need, the vcpkg checkout and external/
+        # (imgui, implot, libplacebo, mpv, ffmpegthumbnailer still come from there);
+        # no configure of the preset all and no IDE files, which point at build/all.
+        Step("bootstrap", "packages, vcpkg and external/ (no configure)",
+             checkouts_pending,
+             lambda: [Command([sys.executable, "bootstrap.py", "setup", "-y",
+                               "--skip-configure", "--skip-ide"])]),
+        Step("configure", "the preset vcpkg (installs vcpkg.json) and compile_commands.json",
+             vcpkg_database_pending,
+             lambda: [Command(["cmake", "--preset", "vcpkg"]), link_database()]),
+    ),
+}
+"""The steps of each --deps choice."""
 
 
 if __name__ == "__main__":

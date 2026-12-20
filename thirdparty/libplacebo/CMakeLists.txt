@@ -9,6 +9,14 @@ set(PLACEBO_ROOT   ${CMAKE_BINARY_DIR}/thirdparty/libplacebo)
 set(PLACEBO_NATIVE ${CMAKE_CURRENT_SOURCE_DIR}/meson-clang-native.ini)
 app_resolve_build_configs(_placebo_cfgs)
 
+# From vcpkg (APP_DEPS), meson finds Vulkan, shaderc, glslang and lcms2 in the
+# manifest's tree first. From source the command stays byte for byte the same, so
+# an existing build tree doesn't configure libplacebo (and so FFmpeg, mpv) again.
+set(_placebo_env "")
+if(APP_DEPS STREQUAL "vcpkg")
+    set(_placebo_env ${CMAKE_COMMAND} -E env "PKG_CONFIG_PATH=${APP_VCPKG_PKGCONFIG}:$ENV{PKG_CONFIG_PATH}")
+endif()
+
 foreach(cfg IN LISTS _placebo_cfgs)
     set(_prefix  ${PLACEBO_ROOT}/${cfg})
     set(_install ${_prefix}/install)
@@ -19,7 +27,7 @@ foreach(cfg IN LISTS _placebo_cfgs)
         SOURCE_DIR        ${CMAKE_SOURCE_DIR}/external/libplacebo
         PREFIX            ${_prefix}
         EXCLUDE_FROM_ALL  TRUE
-        CONFIGURE_COMMAND meson setup ${_build}
+        CONFIGURE_COMMAND ${_placebo_env} meson setup ${_build}
                             ${CMAKE_SOURCE_DIR}/external/libplacebo
                             --native-file ${PLACEBO_NATIVE}
                             --prefix ${_install}

@@ -132,6 +132,8 @@ readonly PKGS=(
   nasm                       # x86 SIMD assembler for FFmpeg
   # ── host toolchain vcpkg needs to compile its ports (curl -> OpenSSL) ──
   gcc gcc-c++ perl perl-FindBin perl-IPC-Cmd zip unzip tar
+  # ── autotools vcpkg's autotools ports call (gperf for fontconfig, under preset vcpkg) ──
+  autoconf autoconf-archive automake libtool
   # ── system-resolved app deps ──
   freetype-devel fontconfig-devel                     # Freetype::Freetype + FcFontMatch
   libglvnd-devel mesa-libEGL-devel mesa-libGL-devel   # egl.pc/gl.pc (owned by libglvnd-devel)

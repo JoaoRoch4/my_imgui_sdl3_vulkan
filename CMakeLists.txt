@@ -1,9 +1,29 @@
 ﻿cmake_minimum_required(VERSION 3.20)
 
 
+# ── Where the libraries come from ─────────────────────────────────────────────
+# APP_DEPS=source (the default): every library compiled from external/, as always.
+# APP_DEPS=vcpkg (the `vcpkg` preset; 2026-12-19, the user: "uma versão vcpkg desse
+# repo, em vez de compilar todas as dependências"): SDL3, Vulkan-Headers/Loader,
+# libwebp, TagLib, PlutoVG/PlutoSVG, stb, doctest and FFmpeg come from vcpkg.json,
+# installed by the configure (manifest mode) into <build>/vcpkg_installed. Dear ImGui
+# and ImPlot stay from external/ (ocornut's, never vcpkg's: "Nao usa o imgui do
+# vcpkg"), and libplacebo, mpv and ffmpegthumbnailer, which vcpkg has no port of,
+# are still built from external/, against vcpkg's FFmpeg.
+set(APP_DEPS "source" CACHE STRING "Where the libraries come from: source (external/) or vcpkg (vcpkg.json)")
+set_property(CACHE APP_DEPS PROPERTY STRINGS source vcpkg)
+if(NOT APP_DEPS MATCHES "^(source|vcpkg)$")
+    message(FATAL_ERROR "APP_DEPS is source or vcpkg, not '${APP_DEPS}'")
+endif()
+
 # ── vcpkg ─────────────────────────────────────────────────────────────────────
-# Disable manifest mode so vcpkg doesn't auto-install during configure.
-set(VCPKG_MANIFEST_MODE OFF CACHE BOOL "" FORCE)
+# From source, manifest mode stays off so vcpkg doesn't auto-install during configure
+# (bootstrap.py installs the few ports that build needs). APP_DEPS=vcpkg turns it on.
+if(APP_DEPS STREQUAL "vcpkg")
+    set(VCPKG_MANIFEST_MODE ON CACHE BOOL "" FORCE)
+else()
+    set(VCPKG_MANIFEST_MODE OFF CACHE BOOL "" FORCE)
+endif()
 
 # vcpkg location + triplet are configurable — no hardcoded home path. Resolution
 # order: -DVCPKG_ROOT=... > $VCPKG_ROOT env > ~/vcpkg. Override the triplet with
@@ -112,6 +132,48 @@ find_package(CURL REQUIRED)
 # NOTE: SDL3, Vulkan (loader), mpv, libplacebo, taglib — and stb/imgui/implot —
 # are now compiled from source; see the thirdparty/<lib> subdirectories below.
 # SDL3 is the static archive built by thirdparty/sdl3 (SDL3::SDL3), not vcpkg.
+
+# ── Paths that depend on APP_DEPS ─────────────────────────────────────────────
+# From source they are the external/ checkouts and the per-config FFmpeg install, as
+# before; from vcpkg, the manifest's install tree. Each thirdparty/<lib> folder reads
+# APP_DEPS too and, from vcpkg, only finds the package under the target name the app
+# links (SDL3::SDL3, vulkan, WebP::webp, tag, plutosvg::plutosvg, stb, ffmpeg::*).
+if(APP_DEPS STREQUAL "vcpkg")
+    if(CMAKE_VERSION VERSION_LESS 3.24)
+        message(FATAL_ERROR "APP_DEPS=vcpkg needs CMake 3.24 (CMAKE_FIND_PACKAGE_TARGETS_GLOBAL)")
+    endif()
+    # The thirdparty/<lib> folders find their packages; the app links them up here.
+    set(CMAKE_FIND_PACKAGE_TARGETS_GLOBAL ON)
+    set(APP_VCPKG_PREFIX "${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}")
+    # Release libraries for every config: C libraries link into a Debug app as they
+    # are, and the `vcpkg` preset's triplet (x64-linux-release) builds nothing else.
+    set(APP_VCPKG_PKGCONFIG "${APP_VCPKG_PREFIX}/lib/pkgconfig")
+    set(APP_FFMPEG_INCLUDE "${APP_VCPKG_PREFIX}/include")
+    find_path(APP_DOCTEST_DIR doctest.h PATH_SUFFIXES doctest REQUIRED NO_CMAKE_SYSTEM_PATH)
+    set(APP_WEBP_INCLUDE "${APP_VCPKG_PREFIX}/include")
+    # Header paths for the test targets, which compile the PCH without linking SDL3,
+    # Vulkan, mpv or libplacebo: vcpkg's include/ holds the ported ones.
+    set(APP_TEST_HEADERS
+        ${APP_VCPKG_PREFIX}/include
+        ${CMAKE_SOURCE_DIR}/external/mpv/include
+        ${CMAKE_SOURCE_DIR}/external/libplacebo/src/include)
+    set(APP_TEST_HEADERS_EXTRA "")
+else()
+    set(APP_VCPKG_PKGCONFIG "")
+    set(APP_FFMPEG_INCLUDE "${CMAKE_BINARY_DIR}/thirdparty/ffmpeg/$<CONFIG>/install/include")
+    set(APP_DOCTEST_DIR "${CMAKE_SOURCE_DIR}/external/doctest/doctest")
+    set(APP_WEBP_INCLUDE "${CMAKE_SOURCE_DIR}/external/libwebp/src")
+    set(APP_TEST_HEADERS
+        ${CMAKE_SOURCE_DIR}/external/SDL/include
+        ${CMAKE_SOURCE_DIR}/external/Vulkan-Headers/include
+        ${CMAKE_SOURCE_DIR}/external/mpv/include
+        ${CMAKE_SOURCE_DIR}/external/libplacebo/src/include)
+    set(APP_TEST_HEADERS_EXTRA
+        ${CMAKE_SOURCE_DIR}/external/libwebp/src/
+        ${CMAKE_SOURCE_DIR}/external/plutovg/include
+        ${CMAKE_SOURCE_DIR}/external/plutovg/source
+        ${CMAKE_SOURCE_DIR}/external/plutosvg/source)
+endif()
 
 # ── Compiled external libraries (each in its own thirdparty/<lib> folder) ─────
 # The root file is now a thin orchestrator: each dependency owns its build under
@@ -288,11 +350,18 @@ add_custom_target(bc1_shader DEPENDS "${_bc1_gen_hpp}")
 # to "build everything": VS Code CMake Tools (and `cmake --build`) only build the
 # active config, so select this target — or run `cmake --workflow --preset all`.
 # Guarded by CMAKE_CONFIGURATION_TYPES (set only for multi-config generators).
+# APP_DEPS=vcpkg writes build/vcpkg-<config>: the same depth (same shared cache),
+# without overwriting the from-source build's executables.
+if(APP_DEPS STREQUAL "vcpkg")
+    set(_app_out "${CMAKE_SOURCE_DIR}/build/vcpkg-")
+else()
+    set(_app_out "${CMAKE_SOURCE_DIR}/build/")
+endif()
 if(CMAKE_CONFIGURATION_TYPES)
     set_target_properties(example_sdl3_vulkan PROPERTIES
-        RUNTIME_OUTPUT_DIRECTORY_DEBUG          ${CMAKE_SOURCE_DIR}/build/debug
-        RUNTIME_OUTPUT_DIRECTORY_RELEASE        ${CMAKE_SOURCE_DIR}/build/release
-        RUNTIME_OUTPUT_DIRECTORY_RELWITHDEBINFO ${CMAKE_SOURCE_DIR}/build/RELWITHDEBINFO
+        RUNTIME_OUTPUT_DIRECTORY_DEBUG          ${_app_out}debug
+        RUNTIME_OUTPUT_DIRECTORY_RELEASE        ${_app_out}release
+        RUNTIME_OUTPUT_DIRECTORY_RELWITHDEBINFO ${_app_out}RELWITHDEBINFO
         # Per-config executable names so each build is identifiable on sight.
         OUTPUT_NAME_DEBUG          example_sdl3_vulkan_debug
         OUTPUT_NAME_RELEASE        example_sdl3_vulkan_release
@@ -374,7 +443,8 @@ target_include_directories(example_sdl3_vulkan SYSTEM PRIVATE
     # app needs our from-source FFmpeg 8.0 install headers — the same per-$<CONFIG> tree
     # the image_tests / image_job_tests targets already include. Built before the app by
     # build.sh's media-stack pre-pass (and pulled per-config by the mpv EP dependency).
-    ${CMAKE_BINARY_DIR}/thirdparty/ffmpeg/$<CONFIG>/install/include
+    # From vcpkg (APP_DEPS), the manifest's FFmpeg headers instead.
+    ${APP_FFMPEG_INCLUDE}
 )
 
 # ── Compile options ───────────────────────────────────────────────────────────
@@ -535,7 +605,7 @@ enable_testing()
 # static-link rsp (a byproduct of ffmpeg_ep_<cfg>'s gen_static_rsp step — the full
 # avformat/avcodec/swscale closure + system libs). LINK_DEPENDS on the $<CONFIG> rsp
 # makes the link wait for, and so build, only that config's already-built FFmpeg.
-set(_ffmpeg_test_inc "${CMAKE_BINARY_DIR}/thirdparty/ffmpeg/$<CONFIG>/install/include")
+set(_ffmpeg_test_inc "${APP_FFMPEG_INCLUDE}")
 set(_ffmpeg_test_rsp "${CMAKE_BINARY_DIR}/thirdparty/ffmpeg/$<CONFIG>/ffmpeg-link.rsp")
 # image_ops.cpp also calls ffmpegthumbnailer (decode_video_thumbnail), so the test
 # targets need its header + static archive. The archive must be linked BEFORE the
@@ -559,8 +629,8 @@ target_include_directories(image_tests PRIVATE
 # doctest + libwebp headers marked SYSTEM so their warnings (e.g. doctest's
 # <ciso646> include) stay out of our build; our own test warnings remain visible.
 target_include_directories(image_tests SYSTEM PRIVATE
-    ${CMAKE_SOURCE_DIR}/external/doctest/doctest
-    ${CMAKE_SOURCE_DIR}/external/libwebp/src   # WebP headers (WebP::webp is a target, not an include dir)
+    ${APP_DOCTEST_DIR}
+    ${APP_WEBP_INCLUDE}   # WebP headers (WebP::webp is a target, not an include dir)
     ${_ffmpeg_test_inc}    # our FFmpeg 8.0 headers (not the /usr/local shadow install)
     ${_ffthumb_test_inc}   # <libffmpegthumbnailer/...>
 )
@@ -602,20 +672,15 @@ target_include_directories(image_job_tests PRIVATE
 )
 target_include_directories(image_job_tests SYSTEM PRIVATE
     $<TARGET_PROPERTY:example_sdl3_vulkan,INCLUDE_DIRECTORIES>
-    ${CMAKE_SOURCE_DIR}/external/doctest/doctest
+    ${APP_DOCTEST_DIR}
     # pch.hpp pulls SDL3 / Vulkan / mpv / libplacebo headers. Use the vendored
     # *source* header dirs for those so this test compiles without dragging in the
     # heavy mpv / libplacebo ExternalProject builds. FFmpeg is the exception: it must
     # be the same-config *installed* 8.0 headers, because image_ops.cpp links the
     # matching static archives (rsp below) — a header/ABI mismatch would crash.
-    ${CMAKE_SOURCE_DIR}/external/SDL/include
-    ${CMAKE_SOURCE_DIR}/external/Vulkan-Headers/include
-    ${CMAKE_SOURCE_DIR}/external/mpv/include
-    ${CMAKE_SOURCE_DIR}/external/libplacebo/src/include
-    ${CMAKE_SOURCE_DIR}/external/libwebp/src/
-    ${CMAKE_SOURCE_DIR}/external/plutovg/include
-    ${CMAKE_SOURCE_DIR}/external/plutovg/source
-    ${CMAKE_SOURCE_DIR}/external/plutosvg/source
+    # (APP_TEST_HEADERS: from vcpkg, its include/ in place of the ported ones.)
+    ${APP_TEST_HEADERS}
+    ${APP_TEST_HEADERS_EXTRA}
     ${FREETYPE_INCLUDE_DIRS}
 
     
@@ -658,11 +723,8 @@ target_include_directories(thumbnail_blob_tests PRIVATE
 )
 target_include_directories(thumbnail_blob_tests SYSTEM PRIVATE
     $<TARGET_PROPERTY:example_sdl3_vulkan,INCLUDE_DIRECTORIES>
-    ${CMAKE_SOURCE_DIR}/external/doctest/doctest
-    ${CMAKE_SOURCE_DIR}/external/SDL/include
-    ${CMAKE_SOURCE_DIR}/external/Vulkan-Headers/include
-    ${CMAKE_SOURCE_DIR}/external/mpv/include
-    ${CMAKE_SOURCE_DIR}/external/libplacebo/src/include
+    ${APP_DOCTEST_DIR}
+    ${APP_TEST_HEADERS}
     ${_ffmpeg_test_inc}
     ${_ffthumb_test_inc}
 )

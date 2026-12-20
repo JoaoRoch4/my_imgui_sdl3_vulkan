@@ -1,3 +1,8 @@
+if(APP_DEPS STREQUAL "vcpkg")
+    find_package(SDL3 CONFIG REQUIRED)   # SDL3::SDL3, from vcpkg.json (APP_DEPS)
+    return()
+endif()
+
 # Build SDL3 (3.5.0 dev checkout, external/SDL) as a STATIC archive, once per build
 # configuration — the same treatment the FFmpeg/mpv/libplacebo media stack gets:
 # static .a baked into the app, no runtime .so / rpath. Under Ninja Multi-Config

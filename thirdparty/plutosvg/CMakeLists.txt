@@ -1,3 +1,9 @@
+if(APP_DEPS STREQUAL "vcpkg")
+    # plutosvg::plutosvg, from vcpkg.json (APP_DEPS), with its freetype feature as here.
+    find_package(plutosvg CONFIG REQUIRED)
+    return()
+endif()
+
 # plutosvg — SVG / OT-SVG / COLR rasteriser (color-emoji glyphs), built from
 # external/plutosvg as a STATIC archive, FreeType-ENABLED. FreeType integration is
 # what exposes plutosvg_ft_svg_hooks(); without it FreeType cannot rasterise the

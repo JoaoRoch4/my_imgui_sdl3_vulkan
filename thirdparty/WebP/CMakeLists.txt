@@ -1,3 +1,8 @@
+if(APP_DEPS STREQUAL "vcpkg")
+    find_package(WebP CONFIG REQUIRED)   # WebP::webp, from vcpkg.json (APP_DEPS)
+    return()
+endif()
+
 cmake_minimum_required(VERSION 3.20)
 project(libwebp_subproject C)
 set(CMAKE_UNITY_BUILD OFF)
