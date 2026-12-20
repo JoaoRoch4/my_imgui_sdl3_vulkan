@@ -1,3 +1,11 @@
+if(APP_DEPS STREQUAL "vcpkg")
+    # From vcpkg.json (APP_DEPS), under `tag`, the from-source target's name.
+    find_package(TagLib CONFIG REQUIRED)
+    add_library(tag INTERFACE)
+    target_link_libraries(tag INTERFACE TagLib::tag)
+    return()
+endif()
+
 # Build TagLib from external/taglib as a static lib with debug symbols.
 # Output target: tag.
 set(BUILD_SHARED_LIBS  OFF CACHE BOOL "" FORCE)

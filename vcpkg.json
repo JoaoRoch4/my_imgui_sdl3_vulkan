@@ -46,7 +46,12 @@
     "libass",
     "libwebp",
     "luajit",
-    "plutosvg",
+    {
+      "name": "plutosvg",
+      "features": [
+        "freetype"
+      ]
+    },
     "plutovg",
     {
       "name": "reflectcpp",

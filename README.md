@@ -74,6 +74,16 @@ Linux; freetype, fontconfig, EGL and GL come from the system. `vcpkg.json` still
 declares the full dependency set for the platforms that need it — see
 [`docs/README.md`](docs/README.md#what-comes-from-where).
 
+The preset `vcpkg` (`-DAPP_DEPS=vcpkg`) is the other way: SDL3, Vulkan-Headers
+and the loader, libwebp, TagLib, PlutoVG/PlutoSVG, stb, doctest and FFmpeg come
+from `vcpkg.json` (manifest mode, installed by the configure into
+`build/vcpkg/vcpkg_installed`, release only, triplet `x64-linux-release`).
+Dear ImGui and ImPlot still come from `external/` (ocornut's), and so do
+libplacebo, mpv and ffmpegthumbnailer, which vcpkg has no port of; they build
+against vcpkg's FFmpeg. Its executables go to `build/vcpkg-<config>/`, beside
+the from-source ones. The first configure builds the whole manifest (hours);
+after that vcpkg's binary cache makes it minutes.
+
 ## Project layout
 
 ```
@@ -106,6 +116,8 @@ declares the full dependency set for the platforms that need it — see
                         libplacebo and ffmpegthumbnailer have none — always
                         from source. Declarative: manifest mode is OFF, and on
                         Linux the build only takes curl + reflectcpp from vcpkg
+                        (the preset vcpkg turns manifest mode on and takes the
+                        rest from it too)
 ```
 
 ---
@@ -154,6 +166,10 @@ all phases and flags (`--skip-packages`, `--skip-vcpkg`, `--jobs N`, `--rebuild`
 ```sh
 cmake --preset all                      # Ninja Multi-Config -> build/all
 cmake --build build/all --config Debug
+
+cmake --preset vcpkg                    # the same, libraries from vcpkg.json -> build/vcpkg
+cmake --build build/vcpkg --config Debug
+python3 setup.py --deps vcpkg           # or: packages + external/ + that configure + compile_commands.json
 ```
 
 Each configuration writes its executable to its own folder:

@@ -21,6 +21,16 @@
       }
     },
     {
+      "name": "vcpkg",
+      "displayName": "All configs, libraries from vcpkg.json (APP_DEPS=vcpkg; imgui, implot, libplacebo, mpv, ffmpegthumbnailer still from external/)",
+      "inherits": "all",
+      "binaryDir": "${sourceDir}/build/vcpkg",
+      "cacheVariables": {
+        "APP_DEPS": "vcpkg",
+        "VCPKG_TARGET_TRIPLET": "x64-linux-release"
+      }
+    },
+    {
       "name": "vs2026",
       "displayName": "All configs (Visual Studio 18 2026: Debug, Release, RelWithDebInfo)",
       "generator": "Visual Studio 18 2026",
@@ -121,6 +131,12 @@
       "targets": [
         "all_configs"
       ]
+    },
+    {
+      "name": "vcpkg-debug",
+      "displayName": "Build Debug, libraries from vcpkg (-> build/vcpkg)",
+      "configurePreset": "vcpkg",
+      "configuration": "Debug"
     }
   ],
   "workflowPresets": [

@@ -1,3 +1,13 @@
+if(APP_DEPS STREQUAL "vcpkg")
+    # From vcpkg.json (APP_DEPS): the headers as Vulkan::Headers, and the loader under
+    # `vulkan`, the from-source target's name, which the app links.
+    find_package(VulkanHeaders CONFIG REQUIRED)
+    find_package(VulkanLoader CONFIG REQUIRED)
+    add_library(vulkan INTERFACE)
+    target_link_libraries(vulkan INTERFACE Vulkan::Loader)
+    return()
+endif()
+
 # Build the Vulkan loader (libvulkan.so) from external/Vulkan-Loader (v1.4.350)
 # against external/Vulkan-Headers (same tag). Vulkan-Headers provides the
 # Vulkan::Headers INTERFACE target; the loader's find_package(VulkanHeaders ...

@@ -1,3 +1,8 @@
+if(APP_DEPS STREQUAL "vcpkg")
+    find_package(plutovg CONFIG REQUIRED)   # plutovg::plutovg, from vcpkg.json (APP_DEPS)
+    return()
+endif()
+
 # plutovg — 2D vector-graphics library, built from external/plutovg as a STATIC
 # archive. Upstream's CMake defines the target `plutovg` and its alias
 # `plutovg::plutovg`, which both plutosvg (thirdparty/plutosvg) and the imgui

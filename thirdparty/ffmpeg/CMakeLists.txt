@@ -9,6 +9,36 @@ include(ExternalProject)
 
 set(FFMPEG_ROOT ${CMAKE_BINARY_DIR}/thirdparty/ffmpeg)
 app_resolve_build_configs(_ffmpeg_cfgs)
+
+if(APP_DEPS STREQUAL "vcpkg")
+    # FFmpeg comes from vcpkg.json (APP_DEPS): nothing to build here. Each config
+    # still gets what the rest of the build waits on, pointing at vcpkg's release
+    # tree: an empty ffmpeg_ep_<cfg> for the EPs that DEPEND on it, the .pc dir and
+    # prefix that ffmpegthumbnailer and mpv build against, and the ffmpeg-link.rsp
+    # the test targets link, resolved now (the manifest is installed by this point).
+    foreach(cfg IN LISTS _ffmpeg_cfgs)
+        add_custom_target(ffmpeg_ep_${cfg})
+        set(FFMPEG_PKGCONFIG_DIR_${cfg} ${APP_VCPKG_PKGCONFIG} CACHE INTERNAL "FFmpeg .pc dir (${cfg})")
+        set(FFMPEG_INSTALL_DIR_${cfg} ${APP_VCPKG_PREFIX} CACHE INTERNAL "FFmpeg install prefix (${cfg})")
+        execute_process(
+            COMMAND ${CMAKE_COMMAND}
+                -DPKG_CONFIG=${PKG_CONFIG_EXECUTABLE}
+                -DPC_PATH=${APP_VCPKG_PKGCONFIG}
+                "-DMODULE=libavfilter libavformat libavcodec libswscale"
+                -DOUT=${FFMPEG_ROOT}/${cfg}/ffmpeg-link.rsp
+                -P ${CMAKE_SOURCE_DIR}/cmake/gen_static_link_rsp.cmake
+            RESULT_VARIABLE _rsp_rc)
+        if(NOT _rsp_rc EQUAL 0)
+            message(FATAL_ERROR "could not resolve vcpkg's FFmpeg link flags (${cfg})")
+        endif()
+    endforeach()
+    foreach(_lib avcodec avformat avutil swscale swresample avfilter)
+        add_library(ffmpeg::${_lib} INTERFACE IMPORTED GLOBAL)
+        set_target_properties(ffmpeg::${_lib} PROPERTIES
+            INTERFACE_INCLUDE_DIRECTORIES ${APP_VCPKG_PREFIX}/include)
+    endforeach()
+    return()
+endif()
 set(CMAKE_UNITY_BUILD OFF)
 foreach(cfg IN LISTS _ffmpeg_cfgs)
     set(_prefix ${FFMPEG_ROOT}/${cfg})

@@ -526,6 +526,8 @@ APT_PACKAGES = [
     # toolchain
     "clang", "lld", "cmake", "ninja-build", "meson", "make", "git", "pkg-config",
     "python3", "nasm", "gcc", "g++", "perl", "zip", "unzip", "tar", "curl",
+    # autotools que os ports autotools do vcpkg chamam (o gperf da fontconfig, no preset vcpkg)
+    "autoconf", "autoconf-archive", "automake", "libtool",
     # deps de sistema do app
     "libfreetype-dev", "libfontconfig-dev", "libglvnd-dev", "libegl1-mesa-dev",
     "libgl1-mesa-dev", "libboost-all-dev",
@@ -550,6 +552,7 @@ APT_PACKAGES = [
 PACMAN_PACKAGES = [
     "clang", "lld", "cmake", "ninja", "meson", "make", "git", "pkgconf", "python",
     "nasm", "gcc", "perl", "zip", "unzip", "tar", "curl",
+    "autoconf", "autoconf-archive", "automake", "libtool",
     "freetype2", "fontconfig", "libglvnd", "boost",
     "luajit", "libass", "zlib", "glslang", "shaderc", "lcms2",
     "dav1d", "aom", "x264", "x265", "libvpx", "opus", "libvorbis", "libtheora",
