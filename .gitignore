@@ -63,3 +63,12 @@ thirdparty/*/*
 __pycache__/
 *.pyc
 /QtExamples/
+
+# The hello3d MCP (scripts/hello3d.md).
+node_modules/
+!/scripts/package-lock.json
+!/scripts/package.json
+!/vendor/hello3dmcp-frontend/package-lock.json
+!/vendor/hello3dmcp-frontend/package.json
+!/vendor/hello3dmcp-server/package-lock.json
+!/vendor/hello3dmcp-server/package.json
